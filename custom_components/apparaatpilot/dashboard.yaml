@@ -1,0 +1,39 @@
+# Apparaatpilot - dashboard
+# Maak een leeg dashboard en plak dit in de ruwe configuratie-editor.
+# Nieuwe apparaten verschijnen vanzelf.
+views:
+- title: Apparaten
+  icon: mdi:power-plug
+  path: apparaten
+  type: sections
+  max_columns: 2
+  sections:
+  - column_span: 2
+    cards:
+    - type: markdown
+      title: Apparaten (geschat)
+      grid_options:
+        columns: full
+      content: |
+        | Apparaat | Teller | Laatste beurt | Verbruik |
+        |:--|--:|:--|--:|
+        {% for e in integration_entities('apparaatpilot') if state_attr(e, 'kwh') is not none -%}
+        {%- set d = device_id(e) -%}
+        {%- set ns = namespace(teller='') -%}
+        {%- for x in device_entities(d) if state_attr(x, 'device_class') == 'energy' -%}
+        {%- set ns.teller = states(x) | float(0) | round(1) -%}
+        {%- endfor -%}
+        | {{ device_attr(d, 'name_by_user') or device_attr(d, 'name') }} | {{ ns.teller }} kWh | {{ as_timestamp(states(e)) | timestamp_custom('%d-%m %H:%M') }} | {{ state_attr(e, 'kwh') }} kWh{{ '' if state_attr(e, 'zeker') else ' (?)' }} |
+        {% endfor %}
+    - type: markdown
+      title: Onbekende patronen
+      grid_options:
+        columns: full
+      content: |
+        {% for e in integration_entities('apparaatpilot') if state_attr(e, 'patronen') is not none -%}
+        {%- for p in state_attr(e, 'patronen') %}
+        - Fase {{ p.fase }}, {{ p.vermogen }} W, {{ (p.duur / 60) | round(1) }} min, {{ p.aantal }} keer
+        {%- else %}
+        Geen
+        {%- endfor -%}
+        {% endfor %}

@@ -1,0 +1,211 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Fases",
+        "description": "Apparaatpilot herkent apparaten in het vermogen per fase.",
+        "data": {
+          "fase_1": "Vermogen fase 1",
+          "fase_2": "Vermogen fase 2",
+          "fase_3": "Vermogen fase 3",
+          "zon_fases": "Fases met zonnepanelen",
+          "gemeten_1": "Al gemeten op fase 1",
+          "gemeten_2": "Al gemeten op fase 2",
+          "gemeten_3": "Al gemeten op fase 3"
+        },
+        "data_description": {
+          "fase_1": "De vermogenssensoren van je slimme meter, bij voorkeur elke 5 tot 10 seconden een meting. Met één fase vul je alleen deze in.",
+          "zon_fases": "Hiermee worden wolken herkend, zodat ze niet voor een apparaat worden aangezien.",
+          "gemeten_1": "Verbruikers met een eigen vermogensmeter, zoals een airco of batterij. Die gaan eraf voordat er gezocht wordt. Laden of verbruiken moet positief zijn."
+        }
+      },
+      "reconfigure": {
+        "title": "Fases wijzigen",
+        "data": {
+          "fase_1": "Vermogen fase 1",
+          "fase_2": "Vermogen fase 2",
+          "fase_3": "Vermogen fase 3",
+          "zon_fases": "Fases met zonnepanelen",
+          "gemeten_1": "Al gemeten op fase 1",
+          "gemeten_2": "Al gemeten op fase 2",
+          "gemeten_3": "Al gemeten op fase 3"
+        },
+        "data_description": {
+          "fase_1": "De vermogenssensoren van je slimme meter, bij voorkeur elke 5 tot 10 seconden een meting. Met één fase vul je alleen deze in.",
+          "zon_fases": "Hiermee worden wolken herkend, zodat ze niet voor een apparaat worden aangezien.",
+          "gemeten_1": "Verbruikers met een eigen vermogensmeter, zoals een airco of batterij. Die gaan eraf voordat er gezocht wordt. Laden of verbruiken moet positief zijn."
+        }
+      }
+    },
+    "error": {
+      "bestaat_niet": "Deze sensor bestaat niet.",
+      "geen_vermogen": "Kies een sensor in W of kW.",
+      "dubbel": "Dezelfde sensor is twee keer gekozen.",
+      "fase_ontbreekt": "Voor deze fase is geen vermogenssensor ingesteld."
+    },
+    "abort": {
+      "reconfigure_successful": "De instellingen zijn opgeslagen.",
+      "single_instance_allowed": "Apparaatpilot is al ingesteld."
+    }
+  },
+  "config_subentries": {
+    "apparaat": {
+      "entry_type": "Apparaat",
+      "initiate_flow": {
+        "user": "Apparaat toevoegen",
+        "reconfigure": "Apparaat wijzigen"
+      },
+      "step": {
+        "user": {
+          "title": "Apparaat toevoegen",
+          "description": "Apparaatpilot zoekt in de laatste 10 dagen naar dit soort apparaat. Dat kan een paar minuten duren.",
+          "data": {
+            "soort": "Soort",
+            "naam": "Naam",
+            "status": "Statussensor",
+            "status_aan": "Status als het draait"
+          },
+          "data_description": {
+            "status": "Alleen als het apparaat zelf meldt dat het draait.",
+            "status_aan": "De waarden waarbij het apparaat draait, bijvoorbeeld run."
+          }
+        },
+        "kiezen": {
+          "title": "Klopt dit?",
+          "description": "Kies wat bij {naam} hoort. De gevonden beurten zitten daarna meteen in de teller. Een vraagteken betekent twijfel; die tellen niet mee.\n\n{beurten}",
+          "data": {
+            "voorstel": "Gevonden"
+          }
+        },
+        "niets": {
+          "title": "Niets gevonden",
+          "description": "Er zijn geen beurten van dit apparaat gevonden. Je kunt de grenzen zelf invullen, of het opnieuw proberen als het apparaat gedraaid heeft."
+        },
+        "grenzen": {
+          "title": "Grenzen",
+          "description": "Aan deze grenzen wordt het apparaat herkend.",
+          "data": {
+            "naam": "Naam",
+            "fase": "Fase",
+            "laag": "Vermogen vanaf",
+            "hoog": "Vermogen tot",
+            "duur_min": "Kortste duur",
+            "duur_max": "Langste duur",
+            "tussen": "Langste pauze",
+            "status": "Statussensor",
+            "status_aan": "Status als het draait"
+          },
+          "data_description": {
+            "laag": "Het vermogen dat het apparaat in één keer aan- of uitzet.",
+            "tussen": "Blokken met een kortere pauze ertussen horen bij dezelfde beurt.",
+            "status": "Alleen als het apparaat zelf meldt dat het draait.",
+            "status_aan": "De waarden waarbij het apparaat draait, bijvoorbeeld run."
+          }
+        },
+        "reconfigure": {
+          "title": "Apparaat wijzigen",
+          "data": {
+            "naam": "Naam",
+            "fase": "Fase",
+            "laag": "Vermogen vanaf",
+            "hoog": "Vermogen tot",
+            "duur_min": "Kortste duur",
+            "duur_max": "Langste duur",
+            "tussen": "Langste pauze",
+            "status": "Statussensor",
+            "status_aan": "Status als het draait"
+          },
+          "data_description": {
+            "laag": "Het vermogen dat het apparaat in één keer aan- of uitzet.",
+            "tussen": "Blokken met een kortere pauze ertussen horen bij dezelfde beurt.",
+            "status": "Alleen als het apparaat zelf meldt dat het draait.",
+            "status_aan": "De waarden waarbij het apparaat draait, bijvoorbeeld run."
+          }
+        },
+        "patroon": {
+          "title": "Onbekend patroon",
+          "description": "Deze belastingen kwamen vaker terug en horen nog bij geen apparaat.",
+          "data": {
+            "patroon": "Patroon",
+            "naam": "Naam",
+            "negeren": "Negeren"
+          },
+          "data_description": {
+            "negeren": "Dit patroon wordt niet meer getoond."
+          }
+        }
+      },
+      "progress": {
+        "zoeken": "Zoeken in de laatste 10 dagen"
+      },
+      "error": {
+        "naam_bezet": "Kies een naam die nog niet gebruikt is.",
+        "status_onvolledig": "Vul de statussensor en de status allebei in.",
+        "fase_ontbreekt": "Voor deze fase is geen vermogenssensor ingesteld.",
+        "volgorde": "Dit moet hoger zijn dan de ondergrens."
+      },
+      "abort": {
+        "reconfigure_successful": "Het apparaat is gewijzigd.",
+        "niet_geladen": "Apparaatpilot is niet geladen.",
+        "genegeerd": "Het patroon wordt genegeerd.",
+        "patroon_weg": "Dit patroon is er niet meer. Probeer het opnieuw."
+      }
+    }
+  },
+  "selector": {
+    "fase": {
+      "options": {
+        "1": "Fase 1",
+        "2": "Fase 2",
+        "3": "Fase 3"
+      }
+    },
+    "soort": {
+      "options": {
+        "vaatwasser": "Vaatwasser",
+        "wasmachine": "Wasmachine",
+        "droger": "Droger",
+        "oven": "Oven",
+        "kookplaat": "Fornuis of kookplaat",
+        "onbekend": "Onbekend patroon"
+      }
+    },
+    "voorstel": {
+      "options": {
+        "zelf": "Geen van deze, zelf invullen"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "energie": {
+        "name": "Energie"
+      },
+      "vermogen": {
+        "name": "Geschat vermogen"
+      },
+      "laatste_beurt": {
+        "name": "Laatste beurt",
+        "state_attributes": {
+          "einde": {
+            "name": "Einde"
+          },
+          "kwh": {
+            "name": "kWh"
+          },
+          "zeker": {
+            "name": "Zeker"
+          }
+        }
+      },
+      "onbekende_patronen": {
+        "name": "Onbekende patronen"
+      }
+    },
+    "binary_sensor": {
+      "aan": {
+        "name": "Aan"
+      }
+    }
+  }
+}

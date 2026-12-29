@@ -1,0 +1,211 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Phases",
+        "description": "Apparaatpilot recognises appliances in the power per phase.",
+        "data": {
+          "fase_1": "Power phase 1",
+          "fase_2": "Power phase 2",
+          "fase_3": "Power phase 3",
+          "zon_fases": "Phases with solar panels",
+          "gemeten_1": "Already metered on phase 1",
+          "gemeten_2": "Already metered on phase 2",
+          "gemeten_3": "Already metered on phase 3"
+        },
+        "data_description": {
+          "fase_1": "The power sensors of your smart meter, preferably with a reading every 5 to 10 seconds. With a single phase, only fill in this one.",
+          "zon_fases": "Used to recognise clouds, so they are not mistaken for an appliance.",
+          "gemeten_1": "Consumers with their own power meter, such as air conditioning or a battery. They are subtracted before searching. Charging or consuming must be positive."
+        }
+      },
+      "reconfigure": {
+        "title": "Change phases",
+        "data": {
+          "fase_1": "Power phase 1",
+          "fase_2": "Power phase 2",
+          "fase_3": "Power phase 3",
+          "zon_fases": "Phases with solar panels",
+          "gemeten_1": "Already metered on phase 1",
+          "gemeten_2": "Already metered on phase 2",
+          "gemeten_3": "Already metered on phase 3"
+        },
+        "data_description": {
+          "fase_1": "The power sensors of your smart meter, preferably with a reading every 5 to 10 seconds. With a single phase, only fill in this one.",
+          "zon_fases": "Used to recognise clouds, so they are not mistaken for an appliance.",
+          "gemeten_1": "Consumers with their own power meter, such as air conditioning or a battery. They are subtracted before searching. Charging or consuming must be positive."
+        }
+      }
+    },
+    "error": {
+      "bestaat_niet": "This sensor does not exist.",
+      "geen_vermogen": "Choose a sensor in W or kW.",
+      "dubbel": "The same sensor is selected twice.",
+      "fase_ontbreekt": "No power sensor is set for this phase."
+    },
+    "abort": {
+      "reconfigure_successful": "The settings have been saved.",
+      "single_instance_allowed": "Apparaatpilot is already set up."
+    }
+  },
+  "config_subentries": {
+    "apparaat": {
+      "entry_type": "Appliance",
+      "initiate_flow": {
+        "user": "Add appliance",
+        "reconfigure": "Change appliance"
+      },
+      "step": {
+        "user": {
+          "title": "Add appliance",
+          "description": "Apparaatpilot searches the last 10 days for this type of appliance. This can take a few minutes.",
+          "data": {
+            "soort": "Type",
+            "naam": "Name",
+            "status": "Status sensor",
+            "status_aan": "Status while running"
+          },
+          "data_description": {
+            "status": "Only if the appliance itself reports that it is running.",
+            "status_aan": "The values that mean the appliance is running, for example run."
+          }
+        },
+        "kiezen": {
+          "title": "Is this right?",
+          "description": "Choose what belongs to {naam}. The runs found are added to the meter right away. A question mark means doubt; those are not counted.\n\n{beurten}",
+          "data": {
+            "voorstel": "Found"
+          }
+        },
+        "niets": {
+          "title": "Nothing found",
+          "description": "No runs of this appliance were found. You can fill in the limits yourself, or try again after the appliance has run."
+        },
+        "grenzen": {
+          "title": "Limits",
+          "description": "The appliance is recognised by these limits.",
+          "data": {
+            "naam": "Name",
+            "fase": "Phase",
+            "laag": "Power from",
+            "hoog": "Power to",
+            "duur_min": "Shortest duration",
+            "duur_max": "Longest duration",
+            "tussen": "Longest pause",
+            "status": "Status sensor",
+            "status_aan": "Status while running"
+          },
+          "data_description": {
+            "laag": "The power the appliance switches on or off in one step.",
+            "tussen": "Blocks with a shorter pause between them belong to the same run.",
+            "status": "Only if the appliance itself reports that it is running.",
+            "status_aan": "The values that mean the appliance is running, for example run."
+          }
+        },
+        "reconfigure": {
+          "title": "Change appliance",
+          "data": {
+            "naam": "Name",
+            "fase": "Phase",
+            "laag": "Power from",
+            "hoog": "Power to",
+            "duur_min": "Shortest duration",
+            "duur_max": "Longest duration",
+            "tussen": "Longest pause",
+            "status": "Status sensor",
+            "status_aan": "Status while running"
+          },
+          "data_description": {
+            "laag": "The power the appliance switches on or off in one step.",
+            "tussen": "Blocks with a shorter pause between them belong to the same run.",
+            "status": "Only if the appliance itself reports that it is running.",
+            "status_aan": "The values that mean the appliance is running, for example run."
+          }
+        },
+        "patroon": {
+          "title": "Unknown pattern",
+          "description": "These loads came back several times and do not belong to an appliance yet.",
+          "data": {
+            "patroon": "Pattern",
+            "naam": "Name",
+            "negeren": "Ignore"
+          },
+          "data_description": {
+            "negeren": "This pattern will no longer be shown."
+          }
+        }
+      },
+      "progress": {
+        "zoeken": "Searching the last 10 days"
+      },
+      "error": {
+        "naam_bezet": "Choose a name that is not used yet.",
+        "status_onvolledig": "Fill in both the status sensor and the status.",
+        "fase_ontbreekt": "No power sensor is set for this phase.",
+        "volgorde": "This must be higher than the lower limit."
+      },
+      "abort": {
+        "reconfigure_successful": "The appliance has been changed.",
+        "niet_geladen": "Apparaatpilot is not loaded.",
+        "genegeerd": "The pattern is ignored.",
+        "patroon_weg": "This pattern no longer exists. Please try again."
+      }
+    }
+  },
+  "selector": {
+    "fase": {
+      "options": {
+        "1": "Phase 1",
+        "2": "Phase 2",
+        "3": "Phase 3"
+      }
+    },
+    "soort": {
+      "options": {
+        "vaatwasser": "Dishwasher",
+        "wasmachine": "Washing machine",
+        "droger": "Dryer",
+        "oven": "Oven",
+        "kookplaat": "Hob",
+        "onbekend": "Unknown pattern"
+      }
+    },
+    "voorstel": {
+      "options": {
+        "zelf": "None of these, fill in myself"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "energie": {
+        "name": "Energy"
+      },
+      "vermogen": {
+        "name": "Estimated power"
+      },
+      "laatste_beurt": {
+        "name": "Last run",
+        "state_attributes": {
+          "einde": {
+            "name": "End"
+          },
+          "kwh": {
+            "name": "kWh"
+          },
+          "zeker": {
+            "name": "Certain"
+          }
+        }
+      },
+      "onbekende_patronen": {
+        "name": "Unknown patterns"
+      }
+    },
+    "binary_sensor": {
+      "aan": {
+        "name": "Running"
+      }
+    }
+  }
+}
