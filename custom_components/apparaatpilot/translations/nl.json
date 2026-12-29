@@ -62,12 +62,10 @@
           "data": {
             "soort": "Soort",
             "naam": "Naam",
-            "status": "Statussensor",
-            "status_aan": "Status als het draait"
+            "status": "Statussensor"
           },
           "data_description": {
-            "status": "Alleen als het apparaat zelf meldt dat het draait.",
-            "status_aan": "De waarden waarbij het apparaat draait, bijvoorbeeld run."
+            "status": "Alleen als het apparaat zelf meldt dat het draait."
           }
         },
         "kiezen": {
@@ -91,15 +89,11 @@
             "hoog": "Vermogen tot",
             "duur_min": "Kortste duur",
             "duur_max": "Langste duur",
-            "tussen": "Langste pauze",
-            "status": "Statussensor",
-            "status_aan": "Status als het draait"
+            "tussen": "Langste pauze"
           },
           "data_description": {
             "laag": "Het vermogen dat het apparaat in één keer aan- of uitzet.",
-            "tussen": "Blokken met een kortere pauze ertussen horen bij dezelfde beurt.",
-            "status": "Alleen als het apparaat zelf meldt dat het draait.",
-            "status_aan": "De waarden waarbij het apparaat draait, bijvoorbeeld run."
+            "tussen": "Blokken met een kortere pauze ertussen horen bij dezelfde beurt."
           }
         },
         "reconfigure": {
@@ -112,14 +106,12 @@
             "duur_min": "Kortste duur",
             "duur_max": "Langste duur",
             "tussen": "Langste pauze",
-            "status": "Statussensor",
-            "status_aan": "Status als het draait"
+            "status": "Statussensor"
           },
           "data_description": {
             "laag": "Het vermogen dat het apparaat in één keer aan- of uitzet.",
             "tussen": "Blokken met een kortere pauze ertussen horen bij dezelfde beurt.",
-            "status": "Alleen als het apparaat zelf meldt dat het draait.",
-            "status_aan": "De waarden waarbij het apparaat draait, bijvoorbeeld run."
+            "status": "Alleen als het apparaat zelf meldt dat het draait."
           }
         },
         "patroon": {
@@ -133,6 +125,13 @@
           "data_description": {
             "negeren": "Dit patroon wordt niet meer getoond."
           }
+        },
+        "status": {
+          "title": "Wanneer draait het?",
+          "description": "Kies de status die de sensor meldt als het apparaat draait.",
+          "data": {
+            "status_aan": "Status als het draait"
+          }
         }
       },
       "progress": {
@@ -140,9 +139,10 @@
       },
       "error": {
         "naam_bezet": "Kies een naam die nog niet gebruikt is.",
-        "status_onvolledig": "Vul de statussensor en de status allebei in.",
         "fase_ontbreekt": "Voor deze fase is geen vermogenssensor ingesteld.",
-        "volgorde": "Dit moet hoger zijn dan de ondergrens."
+        "volgorde": "Dit moet hoger zijn dan de ondergrens.",
+        "status_leeg": "Kies minstens één status.",
+        "status_onbekend": "Deze status kent de sensor niet. Kies er een uit de lijst."
       },
       "abort": {
         "reconfigure_successful": "Het apparaat is gewijzigd.",

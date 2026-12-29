@@ -196,3 +196,33 @@ async def test_beurt_over_de_daggrens(hass, proef) -> None:
     await proef.loop(5)
     await proef.start([("Vaatwasser", VAAT)])
     assert float(hass.states.get(EID).state) == pytest.approx(KWH, rel=0.03)
+
+
+async def test_laatste_beurt_uit_de_historie(hass, proef, hass_storage) -> None:
+    proef.nu = T0 - timedelta(days=2, hours=1)
+    proef.freezer.move_to(proef.nu)
+    await vaatwasser(proef, 160)
+    await proef.opgeslagen()
+    proef.nu = T0
+    proef.freezer.move_to(T0)
+    await proef.start([("Vaatwasser", VAAT)])
+    e = "sensor.vaatwasser_laatste_beurt"
+    b = hass.states.get(e)
+    assert b.attributes["kwh"] == pytest.approx(KWH, rel=0.03)
+    stand = hass.states.get(EID).state
+
+    async def herlaad() -> None:
+        await hass.config_entries.async_reload(proef.entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    await herlaad()
+    assert hass.states.get(e).state == b.state
+
+    # Bijwerken vanaf 0.1.0, dat deze gegevens nog niet bewaarde
+    await hass.config_entries.async_unload(proef.entry.entry_id)
+    for k in ("beurten", "kenmerken"):
+        del hass_storage["apparaatpilot"]["data"][k]
+    await hass.config_entries.async_setup(proef.entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(e).state == b.state
+    assert hass.states.get(EID).state == stand

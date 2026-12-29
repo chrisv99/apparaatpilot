@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (30 december 2026)
+
+- De status waarbij een apparaat draait kies je uit de lijst van de sensor; een vertaalde of onbekende status wordt niet meer geaccepteerd
+- Een teller die nog op nul staat, wordt na een wijziging van het apparaat alsnog gevuld met de laatste 10 dagen
+- **Laatste beurt** is meteen gevuld en blijft bewaard na een herstart
+
 ## 0.1.0 (30 december 2026)
 
 Eerste versie.

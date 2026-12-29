@@ -132,3 +132,97 @@ async def test_onbekend_patroon(hass, proef, negeren) -> None:
     stand = float(hass.states.get("sensor.kruik_energie").state)
     # Drie oude beurten en deze
     assert stand == pytest.approx(4 * 480 * 7 / 60000, rel=0.1)
+
+
+async def test_vertaalde_status_en_daarna_herstellen(hass, proef) -> None:
+    """Met een verkeerde status telt er niets; na herstel alsnog alles."""
+    opties = {"device_class": "enum", "options": ["ready", "run", "finished"]}
+    proef.nu = T0 - timedelta(days=1)
+    proef.freezer.move_to(proef.nu)
+    hass.states.async_set("sensor.was", "ready", opties)
+    await proef.loop(3)
+    hass.states.async_set("sensor.was", "run", opties)
+    await proef.loop(5)
+    await proef.loop(6, f2=2000)
+    await proef.loop(5)
+    hass.states.async_set("sensor.was", "finished", opties)
+    await proef.loop(3)
+    await proef.opgeslagen()
+    proef.nu = T0
+    proef.freezer.move_to(T0)
+    was = {
+        "soort": "wasmachine",
+        "fase": 2,
+        "laag": 1800,
+        "hoog": 2250,
+        "duur_min": 30,
+        "duur_max": 2400,
+        "tussen": 2700,
+        "status": "sensor.was",
+        "status_aan": ["Actief"],
+    }
+    await proef.start([("Was", was)])
+    assert float(hass.states.get("sensor.was_energie").state) == 0
+    assert hass.states.get("sensor.was_laatste_beurt").state == "unknown"
+
+    c = hass.config_entries.subentries
+    (sub,) = proef.entry.subentries
+    r = await c.async_init(
+        (proef.entry.entry_id, "apparaat"),
+        context={"source": "reconfigure", "subentry_id": sub},
+    )
+    f = r["flow_id"]
+    invoer = {
+        "naam": "Was",
+        "fase": "2",
+        "laag": 1800,
+        "hoog": 2250,
+        "duur_min": 0.5,
+        "duur_max": 40,
+        "tussen": 45,
+        "status": "sensor.was",
+    }
+    r = await c.async_configure(f, invoer)
+    assert r["step_id"] == "status"
+    r = await c.async_configure(f, {"status_aan": ["Actief"]})
+    assert r["errors"] == {"status_aan": "status_onbekend"}
+    r = await c.async_configure(f, {"status_aan": []})
+    assert r["errors"] == {"status_aan": "status_leeg"}
+    r = await c.async_configure(f, {"status_aan": ["run"]})
+    assert r["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert proef.entry.subentries[sub].data["status_aan"] == ["run"]
+    stand = float(hass.states.get("sensor.was_energie").state)
+    assert stand == pytest.approx(6 * 2000 / 60000, rel=0.05)
+
+
+async def test_status_kiezen_bij_toevoegen(hass, proef) -> None:
+    hass.states.async_set("sensor.was", "ready")
+    await proef.loop(20)
+    await proef.opgeslagen()
+    await proef.start()
+    c = hass.config_entries.subentries
+    r = await begin(hass, proef)
+    f = r["flow_id"]
+    r = await c.async_configure(
+        f, {"soort": "wasmachine", "naam": "Was", "status": "sensor.was"}
+    )
+    assert r["step_id"] == "status"
+    r = await c.async_configure(f, {"status_aan": ["run"]})
+    assert r["type"] is FlowResultType.SHOW_PROGRESS
+    await hass.async_block_till_done(wait_background_tasks=True)
+    r = await c.async_configure(f)
+    r = await c.async_configure(f, {})
+    invoer = {
+        "naam": "Was",
+        "fase": "2",
+        "laag": 1800,
+        "hoog": 2250,
+        "duur_min": 0.5,
+        "duur_max": 40,
+        "tussen": 45,
+    }
+    r = await c.async_configure(f, invoer)
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    assert r["data"]["status_aan"] == ["run"]
+    await hass.async_block_till_done(wait_background_tasks=True)

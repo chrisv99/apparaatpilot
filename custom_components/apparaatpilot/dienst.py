@@ -77,6 +77,12 @@ class Apparaat:
     vermogen: float = 0.0
     aan: bool = False
     gevuld: bool = True  # onwaar zolang de historie nog verwerkt wordt
+    gekeken: bool = True  # onwaar zolang de laatste beurt nog opgezocht wordt
+
+    @property
+    def kenmerk(self) -> str:
+        """Verandert als het apparaat anders herkend wordt."""
+        return str((self.profiel, self.status, self.status_aan))
 
 
 def apparaat(sub: ConfigSubentry) -> Apparaat:
@@ -147,12 +153,20 @@ class Dienst:
     async def async_laad(self) -> None:
         d = await self._store.async_load() or {}
         nu = dt_util.utcnow().timestamp()
+        beurten, kenmerken = d.get("beurten", {}), d.get("kenmerken", {})
         for a in self.apparaten.values():
             if t := d.get("tellers", {}).get(a.id):
                 a.teller = Teller.uit_dict(t)
+                # Nog niets geteld en nu anders ingesteld: opnieuw beginnen
+                leeg = not (a.teller.stand or a.teller.wacht or a.teller.geboekt)
+                a.gevuld = not leeg or kenmerken.get(a.id) == a.kenmerk
             else:
-                a.teller = Teller(ts=nu, begin=nu)
                 a.gevuld = False
+            if not a.gevuld:
+                a.teller = Teller(ts=nu, begin=nu)
+            a.gekeken = a.gevuld and a.id in beurten
+            if a.gekeken and beurten[a.id]:
+                a.beurt = Beurt(a.id, *beurten[a.id])
         for n in self.fases:
             r = d.get("over", {}).get(str(n), {})
             self._over[n] = [Blok(*b) for b in r.get("blokken", [])]
@@ -164,6 +178,12 @@ class Dienst:
         return {
             "tellers": {
                 a.id: a.teller.naar_dict() for a in self.apparaten.values() if a.gevuld
+            },
+            "kenmerken": {a.id: a.kenmerk for a in self.apparaten.values()},
+            "beurten": {
+                a.id: (b := a.beurt) and [b.van, b.tot, b.kwh, b.zeker, b.klaar]
+                for a in self.apparaten.values()
+                if a.gekeken
             },
             "over": {
                 str(n): {
@@ -330,7 +350,7 @@ class Dienst:
     # ── oude beurten ──
     async def async_vul_tellers(self) -> None:
         """Laat nieuwe tellers beginnen met wat de recorder nog weet."""
-        nieuw = [a for a in self.apparaten.values() if not a.gevuld]
+        nieuw = [a for a in self.apparaten.values() if not (a.gevuld and a.gekeken)]
         if not nieuw:
             return
         try:
@@ -341,6 +361,7 @@ class Dienst:
             )
         nu = dt_util.utcnow().timestamp()
         for a in nieuw:
+            a.gekeken = True
             if not a.gevuld:
                 a.teller = Teller(ts=nu, begin=nu)
                 a.gevuld = True
@@ -388,6 +409,10 @@ class Dienst:
         register = er.async_get(self.hass)
         for a in nieuw:
             beurten = gevonden[a.id]
+            if beurten and (a.beurt is None or a.beurt.van < beurten[-1].van):
+                a.beurt = beurten[-1]
+            if a.gevuld:
+                continue
             # Een beurt die nog loopt, telt de teller straks zelf
             tussen = a.profiel.tussen
             lopend = [b.van for b in beurten if eind - b.tot <= tussen]

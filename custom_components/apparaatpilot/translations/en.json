@@ -62,12 +62,10 @@
           "data": {
             "soort": "Type",
             "naam": "Name",
-            "status": "Status sensor",
-            "status_aan": "Status while running"
+            "status": "Status sensor"
           },
           "data_description": {
-            "status": "Only if the appliance itself reports that it is running.",
-            "status_aan": "The values that mean the appliance is running, for example run."
+            "status": "Only if the appliance itself reports that it is running."
           }
         },
         "kiezen": {
@@ -91,15 +89,11 @@
             "hoog": "Power to",
             "duur_min": "Shortest duration",
             "duur_max": "Longest duration",
-            "tussen": "Longest pause",
-            "status": "Status sensor",
-            "status_aan": "Status while running"
+            "tussen": "Longest pause"
           },
           "data_description": {
             "laag": "The power the appliance switches on or off in one step.",
-            "tussen": "Blocks with a shorter pause between them belong to the same run.",
-            "status": "Only if the appliance itself reports that it is running.",
-            "status_aan": "The values that mean the appliance is running, for example run."
+            "tussen": "Blocks with a shorter pause between them belong to the same run."
           }
         },
         "reconfigure": {
@@ -112,14 +106,12 @@
             "duur_min": "Shortest duration",
             "duur_max": "Longest duration",
             "tussen": "Longest pause",
-            "status": "Status sensor",
-            "status_aan": "Status while running"
+            "status": "Status sensor"
           },
           "data_description": {
             "laag": "The power the appliance switches on or off in one step.",
             "tussen": "Blocks with a shorter pause between them belong to the same run.",
-            "status": "Only if the appliance itself reports that it is running.",
-            "status_aan": "The values that mean the appliance is running, for example run."
+            "status": "Only if the appliance itself reports that it is running."
           }
         },
         "patroon": {
@@ -133,6 +125,13 @@
           "data_description": {
             "negeren": "This pattern will no longer be shown."
           }
+        },
+        "status": {
+          "title": "When is it running?",
+          "description": "Choose the status the sensor reports while the appliance is running.",
+          "data": {
+            "status_aan": "Status while running"
+          }
         }
       },
       "progress": {
@@ -140,9 +139,10 @@
       },
       "error": {
         "naam_bezet": "Choose a name that is not used yet.",
-        "status_onvolledig": "Fill in both the status sensor and the status.",
         "fase_ontbreekt": "No power sensor is set for this phase.",
-        "volgorde": "This must be higher than the lower limit."
+        "volgorde": "This must be higher than the lower limit.",
+        "status_leeg": "Choose at least one status.",
+        "status_onbekend": "The sensor does not have this status. Choose one from the list."
       },
       "abort": {
         "reconfigure_successful": "The appliance has been changed.",

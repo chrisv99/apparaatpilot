@@ -88,12 +88,9 @@ GRENZEN_SCHEMA = vol.Schema(
         vol.Required("duur_min"): _getal("min", 600),
         vol.Required("duur_max"): _getal("min", 600),
         vol.Required("tussen"): _getal("min", 600),
-        vol.Optional(STATUS): sel.EntitySelector(),
-        vol.Optional(STATUS_AAN): sel.TextSelector(
-            sel.TextSelectorConfig(multiple=True)
-        ),
     }
 )
+WIJZIG_SCHEMA = GRENZEN_SCHEMA.extend({vol.Optional(STATUS): sel.EntitySelector()})
 
 
 class ApparaatpilotFlow(ConfigFlow, domain=DOMAIN):
@@ -177,6 +174,7 @@ class ApparaatFlow(ConfigSubentryFlow):
         self._taak: asyncio.Task[list[Voorstel]] | None = None
         self._voorstellen: list[Voorstel] = []
         self._profiel: Profiel | None = None
+        self._sub: Any = None  # het apparaat dat gewijzigd wordt
 
     @property
     def _dienst(self):
@@ -202,11 +200,12 @@ class ApparaatFlow(ConfigSubentryFlow):
             self._naam = invoer.get("naam", "").strip()
             if self._soort == ONBEKEND:
                 return await self.async_step_patroon()
-            self._status = {k: invoer[k] for k in (STATUS, STATUS_AAN) if invoer.get(k)}
+            self._status = {}
             if self._naam_bezet(self._naam):
                 fouten["naam"] = "naam_bezet"
-            elif len(self._status) == 1:
-                fouten[STATUS_AAN] = "status_onvolledig"
+            elif invoer.get(STATUS):
+                self._status = {STATUS: invoer[STATUS]}
+                return await self.async_step_status()
             else:
                 return await self.async_step_zoeken()
         soorten = [s for s in SOORTEN if s != KORT]
@@ -217,15 +216,53 @@ class ApparaatFlow(ConfigSubentryFlow):
                 vol.Required("soort"): _keuze(soorten, translation_key="soort"),
                 vol.Optional("naam"): _tekst,
                 vol.Optional(STATUS): sel.EntitySelector(),
-                vol.Optional(STATUS_AAN): sel.TextSelector(
-                    sel.TextSelectorConfig(multiple=True)
-                ),
             }
         )
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(schema, invoer),
             errors=fouten,
+        )
+
+    async def async_step_status(self, invoer: Any = None) -> SubentryFlowResult:
+        """Kies uit de standen van de sensor zelf.
+
+        Op het scherm staat vaak een vertaling; bewaard wordt wat de sensor meldt.
+        """
+        eid = self._status[STATUS]
+        fouten: dict[str, str] = {}
+        if invoer is not None:
+            aan = invoer[STATUS_AAN]
+            st = self.hass.states.get(eid)
+            opties = st.attributes.get("options") if st else None
+            if not aan:
+                fouten[STATUS_AAN] = "status_leeg"
+            elif opties and not set(aan) <= set(opties):
+                fouten[STATUS_AAN] = "status_onbekend"
+            else:
+                self._status[STATUS_AAN] = aan
+                if self._sub is not None:
+                    return self._bewaar(self._sub)
+                return await self.async_step_zoeken()
+        return self._toon_status(invoer, fouten)
+
+    @callback
+    def _toon_status(self, invoer: Any = None, fouten: Any = None):
+        schema = vol.Schema(
+            {
+                vol.Required(STATUS_AAN): sel.StateSelector(
+                    sel.StateSelectorConfig(
+                        entity_id=self._status[STATUS], multiple=True
+                    )
+                )
+            }
+        )
+        return self.async_show_form(
+            step_id="status",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, invoer or self._status
+            ),
+            errors=fouten or {},
         )
 
     # ── zoeken ──
@@ -312,14 +349,9 @@ class ApparaatFlow(ConfigSubentryFlow):
                 fouten["hoog"] = "volgorde"
             elif invoer["duur_min"] >= invoer["duur_max"]:
                 fouten["duur_max"] = "volgorde"
-            elif bool(invoer.get(STATUS)) != bool(invoer.get(STATUS_AAN)):
-                fouten[STATUS_AAN] = "status_onvolledig"
             else:
                 self._naam = naam
-                self._status = {
-                    k: invoer[k] for k in (STATUS, STATUS_AAN) if invoer.get(k)
-                }
-                p = Profiel(
+                self._profiel = p = Profiel(
                     "",
                     self._soort,
                     int(invoer["fase"]),
@@ -329,9 +361,13 @@ class ApparaatFlow(ConfigSubentryFlow):
                 )
                 if sub is None:
                     return self._maak(p)
-                return self.async_update_and_abort(
-                    self._get_entry(), sub, title=naam, data=self._data(p)
-                )
+                self._sub = sub
+                if (eid := invoer.get(STATUS)) is None:
+                    self._status = {}
+                    return self._bewaar(sub)
+                if eid != self._status.get(STATUS):
+                    self._status = {STATUS: eid}
+                return self._toon_status()
         p = self._profiel
         voor = invoer or {
             "naam": self._naam,
@@ -346,8 +382,15 @@ class ApparaatFlow(ConfigSubentryFlow):
         }
         return self.async_show_form(
             step_id=stap,
-            data_schema=self.add_suggested_values_to_schema(GRENZEN_SCHEMA, voor),
+            data_schema=self.add_suggested_values_to_schema(
+                GRENZEN_SCHEMA if sub is None else WIJZIG_SCHEMA, voor
+            ),
             errors=fouten,
+        )
+
+    def _bewaar(self, sub: Any) -> SubentryFlowResult:
+        return self.async_update_and_abort(
+            self._get_entry(), sub, title=self._naam, data=self._data(self._profiel)
         )
 
     def _data(self, p: Profiel) -> dict[str, Any]:
