@@ -78,7 +78,8 @@ class Proef:
                 self.zet(naam, 80 + k % 5 + kw.get(naam, 0))
             if self.nu.second == 30:
                 async_fire_time_changed(self.hass, self.nu)
-                await self.hass.async_block_till_done()
+                # De taak van elke minuut loopt op de achtergrond
+                await self.hass.async_block_till_done(wait_background_tasks=True)
 
     async def opgeslagen(self) -> None:
         await async_wait_recording_done(self.hass)

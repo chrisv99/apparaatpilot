@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from statistics import median
 
-from .signaal import STAP_S, Blok, blokken, vlak, zonder
+from .signaal import GAT_KORT_S, STAP_S, Blok, blokken, vlak, zonder
 from .soorten import (
     DROGER,
     KOOKPLAAT,
@@ -22,6 +22,7 @@ from .soorten import (
 )
 
 Tijdvak = tuple[float, float]
+Deel = tuple[float, float, float]  # (van, tot, kWh)
 Donker = Callable[[float], bool]
 
 
@@ -48,6 +49,15 @@ class Beurt:
     zeker: bool
     klaar: bool = True
     blokken: list[Blok] = field(default_factory=list)
+    verloop: list[Deel] = field(default_factory=list)  # als er geen blokken zijn
+
+    def delen(self) -> list[Deel]:
+        """Het verbruik in stukken, samen precies `kwh`."""
+        r = self.verloop or [(x.van, x.tot, x.kwh) for x in self.blokken]
+        totaal = sum(k for _, _, k in r)
+        if totaal <= 0:
+            return [(self.van, self.tot, self.kwh)]
+        return [(van, tot, k * self.kwh / totaal) for van, tot, k in r]
 
 
 @dataclass
@@ -73,7 +83,8 @@ def beweegt_mee(blok: Blok, begin: float, andere: Sequence[Sequence[float]]) -> 
 
 
 def twijfel_bij_gat(beurten: Sequence[Beurt], gaten: Sequence[Tijdvak]) -> None:
-    """Een beurt waarvan een deel niet gemeten is, telt niet mee."""
+    """Een beurt waarvan een flink deel niet gemeten is, telt niet mee."""
+    gaten = [g for g in gaten if g[1] - g[0] > GAT_KORT_S]
     for b in beurten:
         if any(van < b.tot and b.van < tot for van, tot in gaten):
             b.zeker = False
@@ -91,7 +102,6 @@ def samen(beurten: Sequence[Beurt]) -> list[Beurt]:
             uit.append(b)
             continue
         a = uit[-1]
-        los = a.blokken and b.blokken  # een droger heeft geen blokken
         uit[-1] = Beurt(
             a.apparaat,
             a.van,
@@ -99,7 +109,8 @@ def samen(beurten: Sequence[Beurt]) -> list[Beurt]:
             a.kwh + b.kwh,
             zeker=True,
             klaar=a.klaar and b.klaar,
-            blokken=[*a.blokken, *b.blokken] if los else [],
+            blokken=[*a.blokken, *b.blokken],
+            verloop=[*a.delen(), *b.delen()],
         )
     twijfel = [
         b
@@ -283,7 +294,17 @@ def _droger(
             zonder_zon = True
         if onrust > ONRUST_MAX_W:
             continue
-        kwh = sum(max(x - na, 0) for x in deel) * STAP_S / 3_600_000
+        boven = [max(x - na, 0) * STAP_S / 3_600_000 for x in deel]
+        kwh = sum(boven)
+        stuk = 300 // STAP_S
+        verloop = [
+            (
+                t_van + k * STAP_S,
+                min(t_van + (k + stuk) * STAP_S, t_tot),
+                sum(boven[k : k + stuk]),
+            )
+            for k in range(0, len(boven), stuk)
+        ]
         uit.append(
             Beurt(
                 p.id,
@@ -291,6 +312,7 @@ def _droger(
                 begin + i * STAP_S,
                 kwh,
                 zeker=zonder_zon or onrust <= ONRUST_ZEKER_W,
+                verloop=verloop,
             )
         )
         bezet = start

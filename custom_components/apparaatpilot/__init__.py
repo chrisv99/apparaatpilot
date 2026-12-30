@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE, Platform
 from homeassistant.core import Event, HomeAssistant
@@ -16,6 +18,8 @@ from .dienst import Dienst
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
+_LOGGER = logging.getLogger(__name__)
+
 type ApparaatpilotEntry = ConfigEntry[Dienst]
 
 
@@ -29,6 +33,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ApparaatpilotEntry) -> b
         entry.async_on_unload(
             async_track_time_change(hass, dienst.async_minuut, second=20)
         )
+        try:
+            await dienst.async_haal_in()
+        except Exception:
+            _LOGGER.exception("Inhalen na een lange stilstand is mislukt")
         await dienst.async_minuut()
         entry.async_create_background_task(hass, vul(), "apparaatpilot historie")
 

@@ -38,6 +38,8 @@ meters.
 - Een apparaat wordt herkend aan het vermogen dat in één keer aan- of uitgaat, de duur en het verloop.
 - Een nieuwe teller begint met de beurten van de laatste 10 dagen, op de tijd waarop ze waren.
 - Bij twijfel telt een beurt niet mee. Verbruik dat pas later zeker is, wordt gespreid bijgeteld. De teller loopt nooit terug.
+- Verbruik dat later is bijgeteld, komt daarna in de statistieken op de tijd waarop het apparaat draaide. Ook na een herstart.
+- Een onderbreking van hooguit 10 minuten, zoals een herstart, wordt overbrugd. Het verbruik in die tijd is een schatting.
 - Belasting die vaker terugkomt en bij geen apparaat hoort, verschijnt als **onbekend patroon**. Via *Apparaat toevoegen* geef je die een naam of negeer je hem.
 - Een apparaat kan uit meer reeksen bestaan, zoals de oven en de magnetron van een combi-oven. Kies de andere reeksen onder **Hoort er ook bij**; ze tellen mee in dezelfde teller. Bij een nieuw apparaat gaan ook de laatste 10 dagen mee, bij een bestaand apparaat telt een extra reeks vanaf dat moment.
 - De teller is te kiezen in het Energie-dashboard en als los apparaat in [Energiepilot](https://github.com/chrisv99/energiepilot).
@@ -59,7 +61,8 @@ eenvoudig dashboard met alle apparaten.
 
 - Alle waarden zijn geschat. Voor precies meten blijft een eigen meter nodig.
 - De herkenning is tot nu toe met metingen uit één huis getest.
-- Een droger is pas aan het einde van de beurt te herkennen; het verbruik komt er dan achteraf bij.
+- Een droger is pas aan het einde van de beurt te herkennen; het verbruik komt er dan achteraf bij en staat ongeveer een halfuur later op de juiste tijd.
+- Ligt de meting langer dan 10 minuten stil terwijl het verbruik verandert, dan telt een beurt in die tijd niet mee.
 - Bij een wasmachine telt alleen het verwarmen mee, niet de motor.
 - Apparaten met hetzelfde vermogen op dezelfde fase zijn moeilijk uit elkaar te houden, zeker als ze tegelijk draaien.
 

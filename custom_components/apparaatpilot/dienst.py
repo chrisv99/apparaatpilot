@@ -14,6 +14,7 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, UnitOfEnergy
 from homeassistant.core import (
     Event,
     EventStateChangedData,
@@ -44,15 +45,17 @@ from .const import (
 )
 from .historie import (
     Reeks,
+    async_herschrijf,
     async_lees,
     async_schrijf_standen,
     async_vermogen,
     factor,
     getal,
 )
+from .kern.correctie import Correctie
 from .kern.herken import Beurt, Tijdvak, Uitslag, ontleed, samen, twijfel_bij_gat
 from .kern.onbekend import Patroon, patronen
-from .kern.signaal import STAP_S, Blok, gaten, raster, trek_af
+from .kern.signaal import STAP_S, Blok, gaten, overbrug, raster, trek_af
 from .kern.soorten import KORT, Profiel
 from .kern.teller import Teller
 from .kern.verloop import standen
@@ -64,6 +67,9 @@ _LOGGER = logging.getLogger(__name__)
 ONBEKEND_ELKE_S = 3600
 GEEN_STATUS = ("unavailable", "unknown")
 STATUS_PAUZE_S = 300
+BEWAAR_ELKE_S = 900
+STIL_S = 1800  # langer weg geweest: eerst inhalen wat er nog lag
+CORRECTIE_MAX_S = 9 * 86400  # daarna heeft de recorder de standen niet meer
 
 
 @dataclass
@@ -75,6 +81,7 @@ class Apparaat:
     status_aan: tuple[str, ...] = ()
     extra: tuple[Profiel, ...] = ()  # telt mee in dezelfde teller
     teller: Teller = field(default_factory=Teller)
+    correctie: Correctie | None = None  # standen die nog op hun tijd moeten
     beurt: Beurt | None = None
     vermogen: float = 0.0
     aan: bool = False
@@ -163,6 +170,7 @@ class Dienst:
         self._luisteraars: list[Callable[[], None]] = []
         self._bezig = False
         self._onbekend_ts = 0.0
+        self._bewaard: tuple[float, Any] = (0.0, None)
 
     # ── begin en bewaren ──
     async def async_laad(self) -> None:
@@ -179,6 +187,8 @@ class Dienst:
                 a.gevuld = False
             if not a.gevuld:
                 a.teller = Teller(ts=nu, begin=nu)
+            elif c := d.get("correcties", {}).get(a.id):
+                a.correctie = Correctie.uit_dict(c)
             a.gekeken = a.gevuld and a.id in beurten
             if a.gekeken and beurten[a.id]:
                 a.beurt = Beurt(a.id, *beurten[a.id])
@@ -193,6 +203,11 @@ class Dienst:
         return {
             "tellers": {
                 a.id: a.teller.naar_dict() for a in self.apparaten.values() if a.gevuld
+            },
+            "correcties": {
+                a.id: a.correctie.naar_dict()
+                for a in self.apparaten.values()
+                if a.correctie
             },
             "kenmerken": {a.id: a.kenmerk for a in self.apparaten.values()},
             "beurten": {
@@ -279,13 +294,7 @@ class Dienst:
             van = max(nu - VENSTER_S, min(begonnen))
             van -= van % STAP_S
             metingen = {e: list(r) for e, r in self._metingen.items()}
-            status = {
-                a.id: s
-                for a in self.apparaten.values()
-                if a.status
-                and (s := tijdvakken(self._status[a.status], a.status_aan, nu))
-                is not None
-            }
+            status = self._draait(self._status, nu)
             uit = await self.hass.async_add_executor_job(
                 self._ontleed, metingen, status, van, nu
             )
@@ -295,9 +304,102 @@ class Dienst:
                 await self._async_patronen()
         finally:
             self._bezig = False
-        self._store.async_delay_save(self._te_bewaren, 60)
+        # Eerst bewaren, dan tonen: na stroomuitval springt de teller niet terug
+        await self._async_bewaar_nieuw(nu)
         for f in list(self._luisteraars):
             f()
+        await self._async_corrigeer(nu)
+
+    async def _async_bewaar_nieuw(self, nu: float) -> None:
+        """Meteen als er iets geteld is, anders af en toe."""
+        telling = [
+            (a.teller.stand, a.teller.wacht, a.teller.teveel, a.correctie is None)
+            for a in self.apparaten.values()
+        ]
+        ts, vorige = self._bewaard
+        if telling != vorige or nu - ts >= BEWAAR_ELKE_S:
+            self._bewaard = (nu, telling)
+            await self.async_bewaar()
+
+    async def _async_corrigeer(self, nu: float) -> None:
+        """Zet laat geteld verbruik in de statistieken op de juiste tijd."""
+        register = er.async_get(self.hass)
+        for a in self.apparaten.values():
+            c = a.correctie
+            if c is None or not c.klaar(nu, a.teller.wacht):
+                continue
+            eid = register.async_get_entity_id("sensor", DOMAIN, f"{a.id}_energie")
+            st = eid and self.hass.states.get(eid)
+            if (
+                not st
+                or st.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+                != UnitOfEnergy.KILO_WATT_HOUR  # zelf een andere eenheid gekozen
+                or nu - c.vanaf > CORRECTIE_MAX_S
+            ):
+                a.correctie = None
+                continue
+            geschreven = c.naar_dict()
+            rijen = [c.standen(a.teller.stand, nu, stap) for stap in (3600, 300)]
+            try:
+                gelukt = await async_herschrijf(self.hass, eid, *rijen)
+                # Intussen kan er een beurt bijgekomen of veranderd zijn
+                if gelukt and c.naar_dict() == geschreven:
+                    a.correctie = None
+            except Exception:
+                _LOGGER.exception("Verbruik van %s verplaatsen is mislukt", a.naam)
+                c.bij = nu  # over een tijdje opnieuw
+
+    async def async_haal_in(self) -> None:
+        """Verwerk wat er nog lag toen Home Assistant langer uit stond.
+
+        Het gewone tijdvak reikt dan niet ver genoeg terug.
+        """
+        nu = dt_util.utcnow().timestamp()
+        gezien = [
+            a.teller.ts for a in self.apparaten.values() if a.gevuld and a.teller.ts
+        ]
+        if not gezien or nu - max(gezien) < STIL_S:
+            return
+        begin = max(max(gezien), nu - ZOEK_DAGEN * 86400)
+        van = dt_util.utc_from_timestamp(begin - VENSTER_S)
+        tot = dt_util.utc_from_timestamp(nu)
+        metingen = {
+            e: await async_vermogen(self.hass, e, van, tot) for e in self._metingen
+        }
+        meldingen = {e: await async_lees(self.hass, e, van, tot) for e in self._status}
+        tijden = sorted(t for e in self.fases.values() for t, _ in metingen[e])
+        if not tijden:
+            return
+        t = begin
+        while t < nu:
+            vorige, t = t, min(t + 3600, nu)
+            if not any(vorige - 3600 < x <= t for x in tijden):
+                continue  # toen is er niets gemeten
+            start = max(t - VENSTER_S, tijden[0])
+            start -= start % STAP_S
+            deel = {
+                e: _knip(r, start, t) for e, r in metingen.items() if r and r[0][0] <= t
+            }
+            if any(e not in deel for e in metingen):
+                continue
+            status = self._draait(
+                {e: [x for x in r if x[0] <= t] for e, r in meldingen.items()}, t
+            )
+            uit = await self.hass.async_add_executor_job(
+                self._ontleed, deel, status, start, t
+            )
+            self._verwerk(uit, start, t)
+        await self.async_bewaar()
+
+    def _draait(
+        self, meldingen: dict[str, list[tuple[float, str]]], nu: float
+    ) -> dict[str, list[Tijdvak]]:
+        return {
+            a.id: s
+            for a in self.apparaten.values()
+            if a.status
+            and (s := tijdvakken(meldingen[a.status], a.status_aan, nu)) is not None
+        }
 
     def _ruim_op(self, grens: float) -> None:
         """Houd één oudere waarde: die geldt nog aan het begin van het tijdvak."""
@@ -311,6 +413,9 @@ class Dienst:
         self, metingen: dict[str, Reeks], van: float, tot: float
     ) -> dict[int, list[float]]:
         """Vermogen per fase, zonder wat al een eigen meter heeft."""
+        gat = gaten([metingen[e] for e in self.fases.values()], van, tot)
+        if gat:
+            metingen = {e: overbrug(r, gat) for e, r in metingen.items()}
         return {
             n: trek_af(
                 raster(metingen[e], van, tot),
@@ -358,6 +463,12 @@ class Dienst:
             a.aan = bool(nog_aan) or any(nu - b.tot <= AAN_S for b in eigen)
             if a.gevuld:
                 a.teller.werk_bij(eigen, nu, van, a.vermogen)
+                if (laat := a.teller.laat) is not None:
+                    if a.correctie is None:
+                        a.correctie = Correctie(laat)
+                    a.correctie.vanaf = min(a.correctie.vanaf, laat)
+                if a.correctie is not None:
+                    a.correctie.ververs(a.teller.tellend(eigen, van))
             if eigen:
                 a.beurt = eigen[-1]
         for n, u in uit.items():
@@ -397,13 +508,7 @@ class Dienst:
         begin = 0.0
         async for w, van, tot, dag_tot, gat in self._dagen(OVERLAP_S):
             begin = begin or van
-            status = {
-                a.id: s
-                for a in self.apparaten.values()
-                if a.status
-                and (s := tijdvakken(meldingen[a.status], a.status_aan, tot))
-                is not None
-            }
+            status = self._draait(meldingen, tot)
 
             def reken(w=w, van=van, gat=gat, status=status) -> list[Beurt]:
                 uit = []
@@ -583,6 +688,12 @@ class Dienst:
 
 def _hoort_bij(b: Blok, p: Profiel) -> bool:
     return p.laag <= b.w <= p.hoog and p.duur_min <= b.duur <= p.duur_max
+
+
+def _knip(r: Reeks, van: float, tot: float) -> Reeks:
+    """De metingen in dit tijdvak, met de waarde die aan het begin al gold."""
+    voor = [x for x in r if x[0] <= van][-1:]
+    return voor + [x for x in r if van < x[0] <= tot]
 
 
 def _samen(oud: list, nieuw: list) -> list:

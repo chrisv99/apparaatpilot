@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (30 december 2026)
+
+- Verbruik dat pas achteraf wordt geteld, zoals van een droger, komt in de statistieken op de tijd waarop het apparaat draaide
+- Een herstart van hooguit 10 minuten tijdens een beurt wordt overbrugd; eerder viel zo'n beurt vaak weg
+- Stond Home Assistant langer uit, dan worden ook beurten van meer dan 6 uur geleden nog verwerkt
+- De tellers worden direct bewaard als er iets geteld is, zodat er bij stroomuitval niets verloren gaat
+
 ## 0.2.0 (30 december 2026)
 
 - Meerdere reeksen samen als één apparaat, zoals de oven en de magnetron van een combi-oven: bij het toevoegen en wijzigen te kiezen onder **Hoort er ook bij**

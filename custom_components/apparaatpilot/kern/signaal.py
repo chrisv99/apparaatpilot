@@ -16,6 +16,7 @@ GAT_S = 60
 DIP_N = 5  # metingen: een dip van hooguit twintig seconden
 GAT_W = 150
 GAT_LANG_S = 1800
+GAT_KORT_S = 600  # zo lang mag een herstart duren zonder dat een beurt vervalt
 RAND_W = 250
 MAX_BLOK_S = 5400
 SPLITS_W = 1000  # daaronder is een wolk niet van een apparaat te onderscheiden
@@ -83,6 +84,24 @@ def gaten(
         if anders or b - a > GAT_LANG_S:
             uit.append((a, b))
     return uit
+
+
+def overbrug(
+    reeks: Sequence[tuple[float, float]], gaten_: Sequence[tuple[float, float]]
+) -> Sequence[tuple[float, float]]:
+    """Vul een kort gat: tot halverwege de oude waarde, daarna de nieuwe.
+
+    Wat er in het gat aan- of uitging, is niet te zien. Halverwege is de fout
+    hoogstens de helft.
+    """
+    erbij = []
+    for a, b in gaten_:
+        if b - a > GAT_KORT_S:
+            continue
+        na = next(((t, x) for t, x in reeks if t > a), None)
+        if na and b <= na[0] <= b + GAT_S:
+            erbij.append(((a + b) / 2, na[1]))
+    return sorted([*reeks, *erbij], key=lambda m: m[0]) if erbij else reeks
 
 
 def trek_af(w: Sequence[float], bekend: Iterable[Sequence[float]]) -> list[float]:
