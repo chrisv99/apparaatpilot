@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (30 december 2026)
+
+- Meerdere reeksen samen als één apparaat, zoals de oven en de magnetron van een combi-oven: bij het toevoegen en wijzigen te kiezen onder **Hoort er ook bij**
+- Bij *Onbekend patroon* zijn meer patronen tegelijk te kiezen; ze worden samen één apparaat, of worden samen genegeerd
+- Opgelost: was het zoeken meteen klaar, dan werd het volgende scherm soms overgeslagen
+
 ## 0.1.1 (30 december 2026)
 
 - De status waarbij een apparaat draait kies je uit de lijst van de sensor; een vertaalde of onbekende status wordt niet meer geaccepteerd

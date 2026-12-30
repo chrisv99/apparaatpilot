@@ -7,6 +7,7 @@ FASES = (1, 2, 3)
 ZON_FASES = "zon_fases"
 STATUS = "status"
 STATUS_AAN = "status_aan"
+EXTRA = "extra"  # andere reeksen die ook bij het apparaat horen
 
 VENSTER_S = 6 * 3600  # zo ver kijkt de herkenning steeds terug
 RUST_S = 3 * 3600  # daarna verandert een beurt niet meer

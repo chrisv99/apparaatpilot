@@ -72,7 +72,11 @@
           "title": "Klopt dit?",
           "description": "Kies wat bij {naam} hoort. De gevonden beurten zitten daarna meteen in de teller. Een vraagteken betekent twijfel; die tellen niet mee.\n\n{beurten}",
           "data": {
-            "voorstel": "Gevonden"
+            "voorstel": "Gevonden",
+            "extra": "Hoort er ook bij"
+          },
+          "data_description": {
+            "extra": "Reeksen die meetellen in dezelfde teller, zoals de magnetron van een combi-oven."
           }
         },
         "niets": {
@@ -106,24 +110,26 @@
             "duur_min": "Kortste duur",
             "duur_max": "Langste duur",
             "tussen": "Langste pauze",
-            "status": "Statussensor"
+            "status": "Statussensor",
+            "extra": "Hoort er ook bij"
           },
           "data_description": {
             "laag": "Het vermogen dat het apparaat in één keer aan- of uitzet.",
             "tussen": "Blokken met een kortere pauze ertussen horen bij dezelfde beurt.",
-            "status": "Alleen als het apparaat zelf meldt dat het draait."
+            "status": "Alleen als het apparaat zelf meldt dat het draait.",
+            "extra": "Reeksen die meetellen in dezelfde teller, zoals de magnetron van een combi-oven. Een reeks die je nu toevoegt, telt mee vanaf nu."
           }
         },
         "patroon": {
           "title": "Onbekend patroon",
-          "description": "Deze belastingen kwamen vaker terug en horen nog bij geen apparaat.",
+          "description": "Deze belastingen kwamen vaker terug en horen nog bij geen apparaat. Kies je er meer, dan worden ze samen één apparaat.",
           "data": {
-            "patroon": "Patroon",
+            "patroon": "Patronen",
             "naam": "Naam",
             "negeren": "Negeren"
           },
           "data_description": {
-            "negeren": "Dit patroon wordt niet meer getoond."
+            "negeren": "Deze patronen worden niet meer getoond."
           }
         },
         "status": {
@@ -142,12 +148,13 @@
         "fase_ontbreekt": "Voor deze fase is geen vermogenssensor ingesteld.",
         "volgorde": "Dit moet hoger zijn dan de ondergrens.",
         "status_leeg": "Kies minstens één status.",
-        "status_onbekend": "Deze status kent de sensor niet. Kies er een uit de lijst."
+        "status_onbekend": "Deze status kent de sensor niet. Kies er een uit de lijst.",
+        "patroon_leeg": "Kies minstens één patroon."
       },
       "abort": {
         "reconfigure_successful": "Het apparaat is gewijzigd.",
         "niet_geladen": "Apparaatpilot is niet geladen.",
-        "genegeerd": "Het patroon wordt genegeerd.",
+        "genegeerd": "De patronen worden genegeerd.",
         "patroon_weg": "Dit patroon is er niet meer. Probeer het opnieuw."
       }
     }

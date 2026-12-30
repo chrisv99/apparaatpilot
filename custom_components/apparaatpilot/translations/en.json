@@ -72,7 +72,11 @@
           "title": "Is this right?",
           "description": "Choose what belongs to {naam}. The runs found are added to the meter right away. A question mark means doubt; those are not counted.\n\n{beurten}",
           "data": {
-            "voorstel": "Found"
+            "voorstel": "Found",
+            "extra": "Also part of it"
+          },
+          "data_description": {
+            "extra": "Patterns counted in the same meter, such as the microwave of a combination oven."
           }
         },
         "niets": {
@@ -106,24 +110,26 @@
             "duur_min": "Shortest duration",
             "duur_max": "Longest duration",
             "tussen": "Longest pause",
-            "status": "Status sensor"
+            "status": "Status sensor",
+            "extra": "Also part of it"
           },
           "data_description": {
             "laag": "The power the appliance switches on or off in one step.",
             "tussen": "Blocks with a shorter pause between them belong to the same run.",
-            "status": "Only if the appliance itself reports that it is running."
+            "status": "Only if the appliance itself reports that it is running.",
+            "extra": "Patterns counted in the same meter, such as the microwave of a combination oven. A pattern you add now counts from now on."
           }
         },
         "patroon": {
           "title": "Unknown pattern",
-          "description": "These loads came back several times and do not belong to an appliance yet.",
+          "description": "These loads came back several times and do not belong to an appliance yet. If you choose more than one, they become one appliance.",
           "data": {
-            "patroon": "Pattern",
+            "patroon": "Patterns",
             "naam": "Name",
             "negeren": "Ignore"
           },
           "data_description": {
-            "negeren": "This pattern will no longer be shown."
+            "negeren": "These patterns will no longer be shown."
           }
         },
         "status": {
@@ -142,12 +148,13 @@
         "fase_ontbreekt": "No power sensor is set for this phase.",
         "volgorde": "This must be higher than the lower limit.",
         "status_leeg": "Choose at least one status.",
-        "status_onbekend": "The sensor does not have this status. Choose one from the list."
+        "status_onbekend": "The sensor does not have this status. Choose one from the list.",
+        "patroon_leeg": "Choose at least one pattern."
       },
       "abort": {
         "reconfigure_successful": "The appliance has been changed.",
         "niet_geladen": "Apparaatpilot is not loaded.",
-        "genegeerd": "The pattern is ignored.",
+        "genegeerd": "The patterns are ignored.",
         "patroon_weg": "This pattern no longer exists. Please try again."
       }
     }

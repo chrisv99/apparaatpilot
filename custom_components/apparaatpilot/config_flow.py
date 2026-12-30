@@ -21,6 +21,7 @@ import voluptuous as vol
 
 from .const import (
     DOMAIN,
+    EXTRA,
     FASES,
     STATUS,
     STATUS_AAN,
@@ -66,6 +67,8 @@ def _getal(eenheid: str, hoogste: float) -> sel.NumberSelector:
         )
     )
 
+
+GRENZEN = ("laag", "hoog", "duur_min", "duur_max", "tussen")
 
 FASE_SCHEMA = vol.Schema(
     {
@@ -164,6 +167,41 @@ def _regel(b: Beurt) -> str:
     )
 
 
+def _duur(s: float) -> str:
+    return f"{s:.0f} s" if s < 90 else f"{round(s / 60)} min"
+
+
+def _van_patroon(n: int, p: Patroon) -> dict[str, Any]:
+    return _gegevens(
+        standaard("", KORT, n).met(
+            laag=p.w * 0.86,
+            hoog=p.w * 1.14,
+            duur_min=max(p.duur / 2, 10),
+            duur_max=p.duur * 2,
+        )
+    )
+
+
+def _gegevens(p: Profiel) -> dict[str, Any]:
+    return {
+        "soort": p.soort,
+        "fase": p.fase,
+        **{k: round(getattr(p, k)) for k in GRENZEN},
+    }
+
+
+def _opties(reeksen: dict[str, tuple[str, Any]]) -> list[sel.SelectOptionDict]:
+    return [
+        sel.SelectOptionDict(value=k, label=label) for k, (label, _) in reeksen.items()
+    ]
+
+
+def _extra_veld(reeksen: dict[str, tuple[str, Any]]) -> dict[Any, Any]:
+    if not reeksen:
+        return {}
+    return {vol.Optional(EXTRA): _keuze(_opties(reeksen), multiple=True)}
+
+
 class ApparaatFlow(ConfigSubentryFlow):
     """Soort kiezen, zoeken in de laatste dagen en het resultaat bevestigen."""
 
@@ -174,6 +212,7 @@ class ApparaatFlow(ConfigSubentryFlow):
         self._taak: asyncio.Task[list[Voorstel]] | None = None
         self._voorstellen: list[Voorstel] = []
         self._profiel: Profiel | None = None
+        self._extra: list[dict[str, Any]] = []
         self._sub: Any = None  # het apparaat dat gewijzigd wordt
 
     @property
@@ -183,6 +222,30 @@ class ApparaatFlow(ConfigSubentryFlow):
     @property
     def _fase(self) -> str:
         return "Fase" if self.hass.config.language == "nl" else "Phase"
+
+    def _patronen(self) -> dict[str, tuple[str, dict[str, Any]]]:
+        """Per onbekend patroon een sleutel, een omschrijving en de grenzen."""
+        uit = {}
+        for n, p in self._dienst.patronen:
+            laatst = ", ".join(_moment(t) for t in p.keren[-3:])
+            uit[f"{n}-{p.w}-{p.duur}"] = (
+                f"{self._fase} {n}, {p.w} W, {_duur(p.duur)}, "
+                f"{len(p.keren)}x ({laatst})",
+                _van_patroon(n, p),
+            )
+        return uit
+
+    def _reeksen(self, al: Any = ()) -> dict[str, tuple[str, dict[str, Any]]]:
+        """Wat bij een apparaat kan horen: wat er al bij zit, en de patronen."""
+        uit = {
+            "al-" + "-".join(str(d[k]) for k in ("fase", *GRENZEN)): (
+                f"{self._fase} {d['fase']}, {d['laag']}-{d['hoog']} W, "
+                f"{_duur(d['duur_min'])} - {_duur(d['duur_max'])}",
+                dict(d),
+            )
+            for d in al
+        }
+        return uit | self._patronen()
 
     def _naam_bezet(self, naam: str, behalve: Any = None) -> bool:
         return not naam or any(
@@ -267,11 +330,13 @@ class ApparaatFlow(ConfigSubentryFlow):
 
     # ── zoeken ──
     async def async_step_zoeken(self, _invoer: Any = None) -> SubentryFlowResult:
-        if self._taak is None:
+        # Ook als het zoeken meteen klaar is eerst de voortgang tonen; anders krijgt
+        # de volgende stap de invoer van de vorige
+        if nieuw := self._taak is None:
             self._taak = self.hass.async_create_task(
                 self._dienst.async_zoek(self._soort)
             )
-        if not self._taak.done():
+        if nieuw or not self._taak.done():
             return self.async_show_progress(
                 step_id="zoeken", progress_action="zoeken", progress_task=self._taak
             )
@@ -285,7 +350,12 @@ class ApparaatFlow(ConfigSubentryFlow):
         )
 
     async def async_step_kiezen(self, invoer: Any = None) -> SubentryFlowResult:
+        reeksen = self._reeksen()
         if invoer is not None:
+            gekozen = invoer.get(EXTRA, [])
+            if not set(gekozen) <= set(reeksen):
+                return self.async_abort(reason="patroon_weg")
+            self._extra = [reeksen[k][1] for k in gekozen]
             if invoer["voorstel"] == ZELF:
                 self._profiel = self._voorstellen[0].profiel
                 return await self.async_step_grenzen()
@@ -303,7 +373,8 @@ class ApparaatFlow(ConfigSubentryFlow):
                 {
                     vol.Required("voorstel", default="0"): _keuze(
                         opties, translation_key="voorstel"
-                    )
+                    ),
+                    **_extra_veld(reeksen),
                 }
             ),
             description_placeholders={
@@ -331,14 +402,20 @@ class ApparaatFlow(ConfigSubentryFlow):
             "",
             d["soort"],
             int(d["fase"]),
-            *(d[k] for k in ("laag", "hoog", "duur_min", "duur_max", "tussen")),
+            *(d[k] for k in GRENZEN),
         )
+        self._extra = list(d.get(EXTRA, ()))
         return self._grenzen("reconfigure", invoer, sub)
 
     @callback
     def _grenzen(self, stap: str, invoer: Any, sub: Any) -> SubentryFlowResult:
         fouten: dict[str, str] = {}
         fases = [str(n) for n in FASES if self._get_entry().data.get(fase(n))]
+        reeksen = {}  # bij toevoegen zijn de reeksen al gekozen
+        if sub is not None:
+            if self._get_entry().state is not ConfigEntryState.LOADED:
+                return self.async_abort(reason="niet_geladen")
+            reeksen = self._reeksen(self._extra)
         if invoer is not None:
             naam = invoer["naam"].strip()
             if self._naam_bezet(naam, sub):
@@ -349,6 +426,8 @@ class ApparaatFlow(ConfigSubentryFlow):
                 fouten["hoog"] = "volgorde"
             elif invoer["duur_min"] >= invoer["duur_max"]:
                 fouten["duur_max"] = "volgorde"
+            elif not set(invoer.get(EXTRA, [])) <= set(reeksen):
+                return self.async_abort(reason="patroon_weg")
             else:
                 self._naam = naam
                 self._profiel = p = Profiel(
@@ -362,6 +441,7 @@ class ApparaatFlow(ConfigSubentryFlow):
                 if sub is None:
                     return self._maak(p)
                 self._sub = sub
+                self._extra = [reeksen[k][1] for k in invoer.get(EXTRA, [])]
                 if (eid := invoer.get(STATUS)) is None:
                     self._status = {}
                     return self._bewaar(sub)
@@ -379,12 +459,14 @@ class ApparaatFlow(ConfigSubentryFlow):
                 for k in ("duur_min", "duur_max", "tussen")
             },
             **self._status,
+            EXTRA: [k for k in reeksen if k.startswith("al-")],
         }
+        schema = GRENZEN_SCHEMA
+        if sub is not None:
+            schema = WIJZIG_SCHEMA.extend(_extra_veld(reeksen))
         return self.async_show_form(
             step_id=stap,
-            data_schema=self.add_suggested_values_to_schema(
-                GRENZEN_SCHEMA if sub is None else WIJZIG_SCHEMA, voor
-            ),
+            data_schema=self.add_suggested_values_to_schema(schema, voor),
             errors=fouten,
         )
 
@@ -394,55 +476,38 @@ class ApparaatFlow(ConfigSubentryFlow):
         )
 
     def _data(self, p: Profiel) -> dict[str, Any]:
-        return {
-            "soort": p.soort,
-            "fase": p.fase,
-            "laag": round(p.laag),
-            "hoog": round(p.hoog),
-            "duur_min": round(p.duur_min),
-            "duur_max": round(p.duur_max),
-            "tussen": round(p.tussen),
-            **self._status,
-        }
+        extra = {EXTRA: self._extra} if self._extra else {}
+        return {**_gegevens(p), **self._status, **extra}
 
     def _maak(self, p: Profiel) -> SubentryFlowResult:
         return self.async_create_entry(title=self._naam, data=self._data(p))
 
     # ── onbekend patroon ──
     async def async_step_patroon(self, invoer: Any = None) -> SubentryFlowResult:
-        gevonden: list[tuple[int, Patroon]] = self._dienst.patronen
+        """Een of meer patronen worden samen één apparaat."""
         fouten: dict[str, str] = {}
-        sleutels = {f"{n}-{p.w}-{p.duur}": (n, p) for n, p in gevonden}
+        patronen = self._patronen()
         if invoer is not None:
-            keuze = sleutels.get(invoer["patroon"])
+            keuze = invoer["patroon"]
             naam = invoer.get("naam", "").strip()
-            if keuze is None:
+            if not set(keuze) <= set(patronen):
                 return self.async_abort(reason="patroon_weg")
-            n, p = keuze
-            if invoer.get("negeren"):
-                await self._dienst.async_negeer(n, p)
+            if not keuze:
+                fouten["patroon"] = "patroon_leeg"
+            elif invoer.get("negeren"):
+                for n, p in list(self._dienst.patronen):
+                    if f"{n}-{p.w}-{p.duur}" in keuze:
+                        await self._dienst.async_negeer(n, p)
                 return self.async_abort(reason="genegeerd")
-            if self._naam_bezet(naam):
+            elif self._naam_bezet(naam):
                 fouten["naam"] = "naam_bezet"
             else:
-                self._naam = naam
-                return self._maak(
-                    standaard("", KORT, n).met(
-                        laag=p.w * 0.86,
-                        hoog=p.w * 1.14,
-                        duur_min=max(p.duur / 2, 10),
-                        duur_max=p.duur * 2,
-                    )
-                )
-        opties = []
-        for k, (n, p) in sleutels.items():
-            duur = f"{p.duur} s" if p.duur < 90 else f"{round(p.duur / 60)} min"
-            laatst = ", ".join(_moment(t) for t in p.keren[-3:])
-            label = f"{self._fase} {n}, {p.w} W, {duur}, {len(p.keren)}x ({laatst})"
-            opties.append(sel.SelectOptionDict(value=k, label=label))
+                eerste, *rest = (d for k, (_, d) in patronen.items() if k in keuze)
+                extra = {EXTRA: rest} if rest else {}
+                return self.async_create_entry(title=naam, data={**eerste, **extra})
         schema = vol.Schema(
             {
-                vol.Required("patroon"): _keuze(opties),
+                vol.Required("patroon"): _keuze(_opties(patronen), multiple=True),
                 vol.Optional("naam"): _tekst,
                 vol.Optional("negeren", default=False): sel.BooleanSelector(),
             }

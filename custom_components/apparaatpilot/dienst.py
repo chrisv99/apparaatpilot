@@ -7,7 +7,7 @@ worden alleen de tellers en de blokken die bij geen apparaat horen.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import logging
@@ -30,6 +30,7 @@ from .const import (
     AAN_S,
     BEWAAR_DAGEN,
     DOMAIN,
+    EXTRA,
     FASES,
     OVERLAP_S,
     RUST_S,
@@ -49,7 +50,7 @@ from .historie import (
     factor,
     getal,
 )
-from .kern.herken import Beurt, Tijdvak, Uitslag, ontleed, twijfel_bij_gat
+from .kern.herken import Beurt, Tijdvak, Uitslag, ontleed, samen, twijfel_bij_gat
 from .kern.onbekend import Patroon, patronen
 from .kern.signaal import STAP_S, Blok, gaten, raster, trek_af
 from .kern.soorten import KORT, Profiel
@@ -72,6 +73,7 @@ class Apparaat:
     profiel: Profiel
     status: str | None = None
     status_aan: tuple[str, ...] = ()
+    extra: tuple[Profiel, ...] = ()  # telt mee in dezelfde teller
     teller: Teller = field(default_factory=Teller)
     beurt: Beurt | None = None
     vermogen: float = 0.0
@@ -82,23 +84,36 @@ class Apparaat:
     @property
     def kenmerk(self) -> str:
         """Verandert als het apparaat anders herkend wordt."""
-        return str((self.profiel, self.status, self.status_aan))
+        extra = (self.extra,) if self.extra else ()
+        return str((self.profiel, self.status, self.status_aan, *extra))
+
+    @property
+    def profielen(self) -> tuple[Profiel, ...]:
+        return (self.profiel, *self.extra)
+
+    def eigen(self, beurten: Sequence[Beurt]) -> list[Beurt]:
+        r = [b for b in beurten if b.apparaat == self.id]
+        return samen(r) if self.extra else r
 
 
-def apparaat(sub: ConfigSubentry) -> Apparaat:
-    d = sub.data
-    p = Profiel(
-        sub.subentry_id,
+def profiel(id_: str, d: Mapping[str, Any]) -> Profiel:
+    return Profiel(
+        id_,
         d["soort"],
         int(d["fase"]),
         *(float(d[k]) for k in ("laag", "hoog", "duur_min", "duur_max", "tussen")),
     )
+
+
+def apparaat(sub: ConfigSubentry) -> Apparaat:
+    d = sub.data
     return Apparaat(
         sub.subentry_id,
         sub.title,
-        p,
+        profiel(sub.subentry_id, d),
         d.get(STATUS),
         tuple(d.get(STATUS_AAN, ())),
+        tuple(profiel(sub.subentry_id, x) for x in d.get(EXTRA, ())),
     )
 
 
@@ -274,8 +289,7 @@ class Dienst:
             uit = await self.hass.async_add_executor_job(
                 self._ontleed, metingen, status, van, nu
             )
-            for n, u in uit.items():
-                self._verwerk(n, u, van, nu)
+            self._verwerk(uit, van, nu)
             if nu - self._onbekend_ts >= ONBEKEND_ELKE_S:
                 self._onbekend_ts = nu
                 await self._async_patronen()
@@ -330,14 +344,15 @@ class Dienst:
         return uit
 
     def profielen(self, n: int) -> list[Profiel]:
-        return [a.profiel for a in self.apparaten.values() if a.profiel.fase == n]
+        return [p for a in self.apparaten.values() for p in a.profielen if p.fase == n]
 
     @callback
-    def _verwerk(self, n: int, u: Uitslag, van: float, nu: float) -> None:
+    def _verwerk(self, uit: dict[int, Uitslag], van: float, nu: float) -> None:
         for a in self.apparaten.values():
-            if a.profiel.fase != n:
+            fases = {p.fase for p in a.profielen} & set(self.fases)
+            if not fases or not fases <= set(uit):
                 continue
-            eigen = [b for b in u.beurten if b.apparaat == a.id]
+            eigen = a.eigen([b for n in sorted(fases) for b in uit[n].beurten])
             nog_aan = [x for b in eigen for x in b.blokken if not x.klaar]
             a.vermogen = sum(x.w for x in nog_aan)
             a.aan = bool(nog_aan) or any(nu - b.tot <= AAN_S for b in eigen)
@@ -345,7 +360,8 @@ class Dienst:
                 a.teller.werk_bij(eigen, nu, van, a.vermogen)
             if eigen:
                 a.beurt = eigen[-1]
-        self._onthoud(n, u.over, nu - RUST_S)
+        for n, u in uit.items():
+            self._onthoud(n, u.over, nu - RUST_S)
 
     # ── oude beurten ──
     async def async_vul_tellers(self) -> None:
@@ -371,7 +387,7 @@ class Dienst:
 
     async def _async_vul_tellers(self, nieuw: list[Apparaat]) -> None:
         gevonden: dict[str, list[Beurt]] = {a.id: [] for a in nieuw}
-        fases = {a.profiel.fase for a in nieuw}
+        fases = {p.fase for a in nieuw for p in a.profielen}
         statussen = {a.status for a in self.apparaten.values() if a.status}
         nu = dt_util.utcnow()
         meldingen = {
@@ -398,11 +414,13 @@ class Dienst:
                     uit += u.beurten
                 return uit
 
-            for b in await self.hass.async_add_executor_job(reken):
-                r = gevonden.get(b.apparaat)
-                # Wat de vorige dag al zag, niet nog eens tellen
-                if r is not None and b.van < dag_tot and all(b.van >= x.tot for x in r):
-                    r.append(b)
+            alle = await self.hass.async_add_executor_job(reken)
+            for a in nieuw:
+                r = gevonden[a.id]
+                for b in a.eigen(alle):
+                    # Wat de vorige dag al zag, niet nog eens tellen
+                    if b.van < dag_tot and all(b.van >= x.tot for x in r):
+                        r.append(b)
         if not begin:
             return
         eind = dt_util.utcnow().timestamp()

@@ -39,6 +39,7 @@ meters.
 - Een nieuwe teller begint met de beurten van de laatste 10 dagen, op de tijd waarop ze waren.
 - Bij twijfel telt een beurt niet mee. Verbruik dat pas later zeker is, wordt gespreid bijgeteld. De teller loopt nooit terug.
 - Belasting die vaker terugkomt en bij geen apparaat hoort, verschijnt als **onbekend patroon**. Via *Apparaat toevoegen* geef je die een naam of negeer je hem.
+- Een apparaat kan uit meer reeksen bestaan, zoals de oven en de magnetron van een combi-oven. Kies de andere reeksen onder **Hoort er ook bij**; ze tellen mee in dezelfde teller. Bij een nieuw apparaat gaan ook de laatste 10 dagen mee, bij een bestaand apparaat telt een extra reeks vanaf dat moment.
 - De teller is te kiezen in het Energie-dashboard en als los apparaat in [Energiepilot](https://github.com/chrisv99/energiepilot).
 
 ## Sensoren

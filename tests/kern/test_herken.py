@@ -1,6 +1,6 @@
 import pytest
 
-from custom_components.apparaatpilot.kern.herken import ontleed
+from custom_components.apparaatpilot.kern.herken import Beurt, ontleed, samen
 from custom_components.apparaatpilot.kern.onbekend import patronen
 from custom_components.apparaatpilot.kern.signaal import blokken, raster
 from custom_components.apparaatpilot.kern.soorten import (
@@ -183,3 +183,17 @@ def test_snelle_kookpulsen_na_een_gemiste_sprong_blijven_meetellen():
         h.blok(2400 + k * 25, 12, 1750)
     (b,) = zeker(ontleed(h.w, 0, FASE1), "kook")
     assert b.tot > 2850
+
+
+def test_onderdelen_van_een_apparaat_worden_een_beurt():
+    def b(van, tot, kwh, is_zeker=True):
+        return Beurt("a", van, tot, kwh, is_zeker)
+
+    # Magnetron tijdens de oven, daarna nog eens los; twijfel valt weg bij overlap
+    r = samen(
+        [b(0, 3600, 1.0), b(600, 700, 0.1), b(4000, 4100, 0.1), b(50, 90, 5, False)]
+    )
+    assert [(x.van, x.tot, x.kwh) for x in r] == [
+        (0, 3600, pytest.approx(1.1)),
+        (4000, 4100, 0.1),
+    ]

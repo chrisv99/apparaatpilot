@@ -79,6 +79,36 @@ def twijfel_bij_gat(beurten: Sequence[Beurt], gaten: Sequence[Tijdvak]) -> None:
             b.zeker = False
 
 
+def samen(beurten: Sequence[Beurt]) -> list[Beurt]:
+    """Eén apparaat met meer onderdelen: wat tegelijk loopt, is één beurt.
+
+    De teller ziet overlap als dezelfde beurt met een nieuwe uitkomst. Zonder
+    dit zou de magnetron het verbruik van de oven dus vervangen.
+    """
+    uit: list[Beurt] = []
+    for b in sorted((b for b in beurten if b.zeker), key=lambda b: b.van):
+        if not uit or b.van >= uit[-1].tot:
+            uit.append(b)
+            continue
+        a = uit[-1]
+        los = a.blokken and b.blokken  # een droger heeft geen blokken
+        uit[-1] = Beurt(
+            a.apparaat,
+            a.van,
+            max(a.tot, b.tot),
+            a.kwh + b.kwh,
+            zeker=True,
+            klaar=a.klaar and b.klaar,
+            blokken=[*a.blokken, *b.blokken] if los else [],
+        )
+    twijfel = [
+        b
+        for b in beurten
+        if not b.zeker and all(b.van >= x.tot or x.van >= b.tot for x in uit)
+    ]
+    return sorted([*uit, *twijfel], key=lambda b: b.van)
+
+
 def reeksen(blokken_: Sequence[Blok], tussen: float) -> list[list[Blok]]:
     """Groepeer blokken die kort genoeg na elkaar komen."""
     uit: list[list[Blok]] = []
